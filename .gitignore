@@ -45,6 +45,7 @@ bilibili-cookies.txt
 *.cookies
 config.toml
 qr_login.png
+bilibili-video-release.zip
 qr_state.json
 *_attachments/
 .env.*
