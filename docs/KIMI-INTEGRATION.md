@@ -10,7 +10,11 @@
 - `kimi/video-index.mjs`：Kimi 与视频索引引擎的桥接器；
 - `src/video-index/`：Sense Now 上游视频索引引擎；
 - `scripts/install-kimi.mjs`：把子代理安装到 Kimi Code；
-- `test/`：上游与 Kimi 集成测试。
+- `scripts/setup-kimi.mjs`：隔离安装依赖并处理 npm 下载失败；
+- `scripts/install-ffmpeg.py`：提供 gyan.dev 完整 FFmpeg 备用构建；
+- `scripts/bilibili_access.py`：公开评论、评论备用接口、二维码登录与高清格式预检；
+- `test/`：上游与 Kimi 集成测试；
+- `tests/test_bilibili_access.py`：登录与访问层测试。
 
 本包不包含课程视频、索引缓存、Cookie、API Key、账号配置或用户笔记。
 
