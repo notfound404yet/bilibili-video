@@ -14,13 +14,13 @@ function run(command, args, label) {
   }
 }
 
-if (!existsSync(resolve(root, 'node_modules', 'ffmpeg-static')) || !existsSync(resolve(root, 'node_modules', 'ffprobe-static'))) {
-  try {
-    run(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '--no-audit', '--no-fund'], '安装项目内 FFmpeg / ffprobe');
-  } catch (error) {
-    console.warn(`[setup] npm 二进制下载失败，改用 gyan.dev 完整构建：${error.message}`);
-    run('python', ['scripts/install-ffmpeg.py'], '从 gyan.dev 安装完整 FFmpeg / ffprobe');
-  }
+try {
+  run(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '--no-audit', '--no-fund'], '安装项目内 FFmpeg / ffprobe');
+} catch (error) {
+  console.warn(`[setup] npm 二进制下载失败，改用 gyan.dev 完整构建：${error.message}`);
+}
+if (!existsSync(resolve(root, 'node_modules', 'ffmpeg-static', 'ffmpeg.exe')) && !existsSync(resolve(root, 'tools', 'ffmpeg', 'bin', 'ffmpeg.exe'))) {
+  run('python', ['scripts/install-ffmpeg.py'], '从 gyan.dev 安装完整 FFmpeg / ffprobe');
 }
 
 
