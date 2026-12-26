@@ -64,7 +64,7 @@ Upstream project: https://github.com/canyueY/sense-now
 Upstream origin: https://github.com/SAOS-3624/dsh-see-now
 Upstream revision reviewed: dc327eb feat(video-index): add per-video character identity (#10)
 
-This distribution adds Kimi Code integration files under `kimi/`, `scripts/install-kimi.mjs`, `scripts/setup-kimi.mjs`, `scripts/install-ffmpeg.py`, `test/kimi-video.test.mjs`, documentation and configuration examples. It also updates README, package metadata and `src/video-index/video-index-engine.js` for the integration.
+This distribution adds Kimi Code integration files under `kimi/`, `scripts/install-kimi.mjs`, `scripts/setup-kimi.mjs`, `scripts/install-ffmpeg.py`, `scripts/bilibili_access.py`, `test/kimi-video.test.mjs`, `tests/test_bilibili_access.py`, documentation and configuration examples. It also adds an optional Bilibili QR-login / browser-cookie access path that is not present in upstream Sense Now. It also updates README, package metadata and `src/video-index/video-index-engine.js` for the integration.
 
 Copyright for Kimi integration changes: notfound404yet
 

@@ -5,6 +5,23 @@
 > **隔离安装依赖**：`npm run setup` ｜ **一键安装子代理**：`node scripts/install-kimi.mjs` ｜ **安装检查**：`node scripts/install-kimi.mjs --check` ｜ **运行时自检**：`node kimi/video-index.mjs doctor`
 >
 > 详细安装与发布说明见 [docs/KIMI-INTEGRATION.md](docs/KIMI-INTEGRATION.md)。
+>
+> **本集成版特有**：可选 B 站二维码登录与浏览器 Cookie 双通道、评论备用接口，以及子代理 high / off 配置恢复方案。上游 Sense Now 原版没有这套登录与 Kimi Code 集成流程。
+
+## 与上游见闻的详细差异
+
+| 方面 | 上游见闻 | 本集成版 |
+| --- | --- | --- |
+| 核心引擎 | 字幕/OCR/ASR、真实画面、分块索引与证据定位 | 保留并复用上游引擎 |
+| 宿主接入 | DSH 桌面插件与实时陪看工作流 | 新增 Kimi Code 子代理注册、调用说明与一键安装 |
+| B 站内容 | 公开视频与字幕处理 | 增加分 P、公开评论、评论备用接口和 1080p 格式预检 |
+| 登录方式 | 按上游既有方式访问媒体 | 新增二维码登录与浏览器 Cookie 双通道；Cookie 可直接用于视频清晰度检测 |
+| 依赖安装 | 使用上游安装流程 | `npm run setup` 隔离安装；npm 下载失败时改用 gyan.dev 完整 FFmpeg 构建 |
+| 推理配置 | 使用宿主默认配置 | 默认 `high`，配置失败优先修复；无法思考时才使用 `off_effort = "none"` 并提醒用户 |
+| 诊断与测试 | 上游测试体系 | 增加 Kimi 安装检查、运行时 doctor、公开视频只读验证和登录链路测试 |
+| 后续工作流 | 可独立使用 | 可联动 `bilibili-obsidian-notes`，生成 Obsidian / iPad 课程笔记、手写批注和知识地图 |
+
+> 多模态视频理解本身来自上游，差异化集中在 **Kimi Code 接入、B 站登录与评论、依赖安装、配置恢复和后续学习体验**。
 
 # Sense Now（见闻）
 [![CI](https://github.com/canyueY/sense-now/actions/workflows/ci.yml/badge.svg)](https://github.com/canyueY/sense-now/actions/workflows/ci.yml)
