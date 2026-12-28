@@ -7,6 +7,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { spawnBounded } from './bounded-stdio.js';
 import { assertSafeBilibiliUrl } from './url-allowlist.js';
+import { BILIBILI_VIDEO_SELECTOR } from './adapters/bilibili-source.js';
 
 /**
  * 从视频抽出单声道 wav，供外部 ASR。可注入 runner 做假命令测试。
@@ -81,7 +82,7 @@ export function downloadMediaWithYtDlp({
   const args = [
     '--no-playlist',
     '--max-redirects', '5',
-    '-f', 'bv*[height<=720]+ba/b[height<=720]/b',
+    '-f', BILIBILI_VIDEO_SELECTOR,
     '-o', outputTemplate,
     '--merge-output-format', 'mp4',
   ];

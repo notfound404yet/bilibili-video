@@ -2,6 +2,20 @@
 
 本文件从 `0.0.4` 起记录；更早的版本见 GitHub Releases。
 
+## [0.2.0] - 2026-12-29
+
+### Changed — B 站 Cookie 浏览器优先、二维码备用与 1080p 选择
+
+- **默认使用本机浏览器 B 站 Cookie**：经 yt-dlp `--cookies-from-browser` 读取，按平台顺序逐个尝试（Windows 先 `edge`，再 `chrome`/`firefox`；macOS 先 `safari`；其他平台先 `chrome`）。这是复用浏览器登录态，不是网页自动登录。
+- **显式 `cookiesFile` 优先**：传入 `cookiesFile`（或 Python 的 `--cookie-file`）时只使用该文件，不检查浏览器；文件缺失时明确报错并提示二维码登录。
+- **可关闭浏览器 Cookie**：环境变量 `DSH_BILIBILI_BROWSER`（兼容 `KIMI_BILIBILI_BROWSER`、`BILIBILI_BROWSER`）设为 `off`/`none`/`false`/`0`/`disabled`，或选项 `cookiesFromBrowser: false`，或 Python `--no-browser`。
+- **二维码登录备用**：新增 `python scripts/bilibili_access.py login [BV号] [--wait]`（别名 `browser-or-qr`），浏览器不可用或无有效登录时输出提示并可启动 `qr --wait` 扫码；登录成功写入 `~/.kimi-code/credentials/bilibili-cookies.txt`（可用 `KIMI_CODE_HOME` 改写根目录）并自动重试。原有 `qr`、`formats` 命令保持兼容。
+- **失败回退与有界尝试**：浏览器策略全部失败且已存在二维码 Cookie 文件时回退该文件；都没有时返回错误码 `BILIBILI_LOGIN_REQUIRED`（含 `hint` 指导运行 `bilibili_access.py login --wait` / `qr --wait`），尝试次数限定为浏览器列表 + 可选二维码文件，不做无限重试。`resolve`、下载与 `resolveStreams` 使用同一套 Cookie 策略。
+- **1080p 优先**：yt-dlp 格式选择改为 `bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b`，优先原生 1080p（或 ≥1080p 中最低档），仅在源最高不足 1080p 时取最高可用档并记录 `quality.below1080p` / `maxAvailableHeight` / `availableHeights`，不把低清冒充高清。
+- **敏感信息脱敏**：Cookie 值、`SESSDATA`/`bili_jct`/`DedeUserID*`/`buvid*` 等键值与 `--cookies*` 参数在错误详情、日志与 API 返回中统一脱敏，不写入索引或公开 descriptor。
+- 测试：Node 侧 `test/bilibili-source.test.mjs` 增至 13 项，全量 `npm test` **333 项：318 通过、15 跳过、0 失败**；Python 侧 `tests/test_bilibili_access.py` 7 项通过。测试不读取真实浏览器数据库或真实凭据文件。
+- 版本号升至 `0.2.0`；继续保留 Apache-2.0 许可与上游 `NOTICE`。
+
 ## [0.1.0] - 2026-11-02
 
 ### Added — V1.1 视频索引问答（与实时陪看并列）

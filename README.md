@@ -6,7 +6,7 @@
 >
 > 详细安装与发布说明见 [docs/KIMI-INTEGRATION.md](docs/KIMI-INTEGRATION.md)。
 >
-> **本集成版特有**：可选 B 站二维码登录与浏览器 Cookie 双通道、评论备用接口，以及子代理 high / off 配置恢复方案。上游 Sense Now 原版没有这套登录与 Kimi Code 集成流程。
+> **本集成版特有**：B 站默认优先本机浏览器 Cookie、二维码登录备用，评论备用接口，以及子代理 high / off 配置恢复方案。上游 Sense Now 原版没有这套登录与 Kimi Code 集成流程。
 
 ## 与上游见闻的详细差异
 
@@ -15,7 +15,7 @@
 | 核心引擎 | 字幕/OCR/ASR、真实画面、分块索引与证据定位 | 保留并复用上游引擎 |
 | 宿主接入 | DSH 桌面插件与实时陪看工作流 | 新增 Kimi Code 子代理注册、调用说明与一键安装 |
 | B 站内容 | B 站分 P、公开视频与字幕处理 | 公开评论、评论备用接口、1080p 格式预检与 cacheMedia 本地合并视频缓存 |
-| 登录方式 | 按上游既有方式访问媒体 | 新增二维码登录与浏览器 Cookie 双通道；Cookie 可直接用于视频清晰度检测 |
+| 登录方式 | 按上游既有方式访问媒体 | 默认优先本机浏览器 Cookie（Windows Edge 优先，yt-dlp `cookies-from-browser`），二维码登录备用与回退；Cookie 直接用于视频清晰度检测 |
 | 依赖安装 | 使用上游安装流程 | `npm run setup` 隔离安装；npm 下载失败时改用 gyan.dev 完整 FFmpeg 构建 |
 | 推理配置 | 使用宿主默认配置 | 默认 `high`，配置失败优先修复；无法思考时才使用 `off_effort = "none"` 并提醒用户 |
 | 诊断与测试 | 上游测试体系 | 增加 Kimi 安装检查、运行时 doctor、公开视频只读验证和登录链路测试 |
@@ -41,11 +41,11 @@ Sense Now 是一个面向 [DSH](https://github.com/deepseek-ai) 的本地多模�
 
 | 项 | 值 |
 |---|---|
-| 版本 | `0.1.1`（包名 `sense-now`，上游基线 `0.1.0`；旧名 `dsh-see-now` / `see_now` 仅作兼容回退） |
+| 版本 | `0.2.0`（包名 `sense-now`，上游基线 `0.1.0`；旧名 `dsh-see-now` / `see_now` 仅作兼容回退） |
 | 运行时 | Node.js ≥ 20；DSH desktop profile |
 | 平台 | Windows-first（屏幕采集用 `ddagrab` / `gdigrab`），索引与检索跨平台 |
 | 外部依赖 | FFmpeg / ffprobe（必需）、yt-dlp（仅 B 站）、Python 组件（全部可选） |
-| 测试基线 | **324 项测试：309 通过、15 跳过、0 失败**，另含登录与访问层测试 |
+| 测试基线 | **333 项测试：318 通过、15 跳过、0 失败**，另含登录与访问层 Python 测试（7 项） |
 | 许可 | Apache-2.0 |
 
 > 这是开发版：单元测试与合成 benchmark **不能**解读为所有媒体、OCR、声卡和 B 站 CDN 都已实机验证。
@@ -303,6 +303,14 @@ B 站模式只接受受控 HTTPS 域名，拒绝 `b23.tv`、裸 IP、localhost �
 不进入模型上下文，也不写入索引。需要 Storyboard 或本地 ASR 时，必须显式 `cacheMedia: true` 并评估下载成本。
 多分 P 可用 `partId`（默认 `p1`）。
 
+Cookie 与清晰度策略：
+
+- **默认优先本机浏览器 Cookie**：通过 yt-dlp `cookies-from-browser` 读取，Windows 先试 Edge，再 Chrome / Firefox；其他平台按各自默认顺序。可用 `cookiesFromBrowser: "chrome"` 指定，或环境变量 `DSH_BILIBILI_BROWSER` 覆盖；设为 `off` 或传 `cookiesFromBrowser: false` 关闭。
+- **显式文件优先**：传入 `cookiesFile` 时只使用该文件，不检查浏览器；文件不存在会明确报错。
+- **浏览器失败回退**：浏览器列表全部不可用时，若已有二维码 Cookie 文件（默认 `~/.kimi-code/credentials/bilibili-cookies.txt`，可被 `KIMI_CODE_HOME` 改写）则回退该文件；否则报错 `BILIBILI_LOGIN_REQUIRED` 并提示运行 `python scripts/bilibili_access.py login --wait`（别名 `browser-or-qr --wait`，兼容 `qr --wait`）扫码登录后重试。尝试次数有界，不会无限循环。
+- **1080p 优先且如实报告**：格式选择为 `bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b`，优先原生 1080p；源只有低清时取最高可用档并在 `mediaRef.quality` 记录 `below1080p`、`maxAvailableHeight`、`availableHeights`，不把低清冒充高清。
+- Cookie 值不写入日志、索引或公开 descriptor。
+
 ### 4.3 查询全片
 
 ```js
@@ -552,6 +560,8 @@ python scripts/audio-visual-runner.py --check
 | `DSH_SENSE_VIDEO_INDEX` | 索引根目录（旧名 `DSH_SEE_VIDEO_INDEX` 兼容） |
 | `DSH_FFMPEG_PATH` | ffmpeg 可执行文件 |
 | `DSH_YTDLP_PATH` | yt-dlp 可执行文件 |
+| `DSH_BILIBILI_BROWSER` | B 站浏览器 Cookie 来源（兼容 `KIMI_BILIBILI_BROWSER`、`BILIBILI_BROWSER`）；`off`/`none`/`false`/`0` 关闭浏览器 Cookie，只走显式文件或二维码 Cookie |
+| `KIMI_CODE_HOME` | Kimi Code 目录（默认 `~/.kimi-code`）；二维码登录 Cookie 写入 `$KIMI_CODE_HOME/credentials/bilibili-cookies.txt` |
 | `DSH_SENSE_WINDOW` / `DSH_SEE_WINDOW` | 悬浮窗 `window.py` 路径 |
 | `DSH_SENSE_NO_WINDOW` / `DSH_SEE_NO_WINDOW` | `=1` 时禁用悬浮窗 |
 | `DSH_SENSE_PYTHON` / `DSH_SEE_PYTHON` | 跑悬浮窗的 Python |
@@ -630,9 +640,9 @@ video-index/
 
 | 项 | 值 |
 |---|---|
-| 测试文件 | **63 个** `test/*.test.mjs` |
-| 测试项 | **322 项**，`npm test`（Node 内置 test runner），本机约 17 s |
-| 结果 | **322 pass / 0 fail**（本机 Node v24.21.0；CI 用 Node 20） |
+| 测试文件 | **64 个** `test/*.test.mjs` |
+| 测试项 | **333 项**，`npm test`（Node 内置 test runner），本机约 18 s |
+| 结果 | **318 pass / 15 skipped / 0 fail**（本机 Node v24.19.0；CI 用 Node 20）；另有 Python `tests/test_bilibili_access.py` 7 项通过 |
 | CI | GitHub Actions，`windows-latest` + `ubuntu-latest` 双平台矩阵 |
 | CI 步骤 | `python -m py_compile`（3 个 runner + 3 个悬浮窗脚本）→ `npm test` → `npm pack --dry-run --json` |
 | 打包体积 | `npm pack`：**122 个条目 / 2.25 MB**（unpacked），不含 `.env`、`__pycache__`、`.pyc`、模型缓存与测试媒体 |
@@ -640,14 +650,14 @@ video-index/
 
 ### 13.2 分领域覆盖
 
-63 个文件按职责分布如下（项数合计 322）：
+64 个文件按职责分布如下（项数合计 333）：
 
 | 领域 | 代表文件 | 项数 | 主要断言 |
 |---|---|---|---|
 | 实时陪看与采集 | `capture-pipeline`、`live`、`loop`、`window*`、`scene*`、`interject`、`speech`、`png` | **112** | 帧率与留帧策略、拼图、悬浮窗协议与 pid 生命周期、语音状态机、挂断语义 |
-| 长视频索引与检索 | `subtitle-first-production`、`subtitle-first-index`、`video-index-engine`、`video-index-tool`、`subtitle-parse`、`context-builder`、`query-router` | **104** | 字幕优先级与分层 OCR、覆盖率、时长路由、query 文本/引用、预算截断、时间词路由、证据包 |
+| 长视频索引与检索 | `subtitle-first-production`、`subtitle-first-index`、`video-index-engine`、`video-index-tool`、`subtitle-parse`、`context-builder`、`query-router` | **106** | 字幕优先级与分层 OCR、覆盖率、时长路由、query 文本/引用、预算截断、时间词路由、证据包 |
 | 分块 / job / 存储 | `chunk-store-job`、`chunk-plan`、`chunked-query`、`chunk-path-security`、`index-staging`、`index-cleanup`、`job-cancel-terminal`、`job-id-validation` | **32** | 原子提交与 staging 发布、`rebuild` 真重跑、cancel 终态不可逆、路径穿越、`.building.json` 清理 |
-| 远程与媒体代理 | `url-allowlist`、`bilibili-source`、`long-video-remote-cdp`、`metered-media-proxy`、`remote-media-limits`、`media-extract` | **27** | 域名白名单与 SSRF、Range 代理与字节上限、CDP 仅 loopback、字幕 Content-Type |
+| 远程与媒体代理 | `url-allowlist`、`bilibili-source`、`long-video-remote-cdp`、`metered-media-proxy`、`remote-media-limits`、`media-extract`、`cdp-websocket` | **36** | 域名白名单与 SSRF、Range 代理与字节上限、CDP 仅 loopback、字幕 Content-Type |
 | 说话人 / 身份 / embedding | `speaker-view`、`speaker-merge-production`、`identity-resolver`、`character-identity*`、`pyannote-runner`、`embedding-segment` | **47** | 匿名簇与跨 chunk 合并、单视频人物归属、人工决定回放、缓存修订、失败降级、纯音频不得 `ready` |
 
 ### 13.3 基准实测（本机，2026-11-03）
@@ -747,7 +757,7 @@ src/
     adapters/                      字幕、ASR、OCR、VAD、pyannote、B 站等
 scripts/                           Python runners、bench、install-dev、smoke
 examples/floating-chat/            悬浮窗 bundle
-test/                              63 个测试文件 / 322 项测试
+test/                              64 个测试文件 / 333 项测试
 docs/                              方案、调参与复验文档
 ```
 
@@ -767,7 +777,7 @@ import { createVideoIndexEngine } from "sense-now/video-index";
 ## 16. 开发
 
 ```bash
-npm test                                          # 322 项
+npm test                                          # 333 项
 npm run bench:video-index -- --synthetic          # 索引/检索基线
 npm run bench:long-video                          # 6h / 72 chunk 基准
 npm pack --dry-run --json --ignore-scripts
@@ -789,6 +799,8 @@ npm run debug:live        # 实时差分调试窗
 - 当前是 Windows-first；屏幕采集主要使用 `ddagrab` / `gdigrab`。
 - OCR 与 VAD 只定义了生产适配协议，仓库不默认携带模型。
 - B 站不支持付费番剧、DRM、直播与 `b23.tv` 短链。
+- 默认浏览器 Cookie 通过 yt-dlp `--cookies-from-browser` 读取；真实 Edge/Chrome Cookie 数据库锁定、ABE 兼容或读取失败时的实机回退、真实二维码扫码登录与真实 B 站 1080p/低清下载未在本机自测，仅以单元测试与注入 runner 覆盖。浏览器不可用或无有效登录时会提示改用 `python scripts/bilibili_access.py login --wait`（或 `qr --wait`）。
+- 源视频本身最高不足 1080p 时只能如实报告 `quality.below1080p` 与 `maxAvailableHeight`，不会放大或冒充高清。
 - 抓播崩溃后不能无缝恢复；系统会保留 gap，并允许使用 URL `refine` 补洞。
 - active-speaker / face-tracker 及人物—音色绑定仍是实验能力，真实识别质量取决于接入的人脸、口型、
   speaker 和时间同步证据。

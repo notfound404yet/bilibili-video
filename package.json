@@ -1,6 +1,6 @@
 {
   "name": "sense-now",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Sense Now lets DSH watch live screens and build subtitle-first, searchable long-video indexes for on-demand multimodal Q&A. · 见闻：实时陪看 + 长视频索引问答。",
   "keywords": [
     "dsh",

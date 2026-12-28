@@ -12,9 +12,9 @@
 - `scripts/install-kimi.mjs`：把子代理安装到 Kimi Code；
 - `scripts/setup-kimi.mjs`：隔离安装依赖并处理 npm 下载失败；
 - `scripts/install-ffmpeg.py`：提供 gyan.dev 完整 FFmpeg 备用构建；
-- `scripts/bilibili_access.py`：公开评论、评论备用接口、二维码登录与高清格式预检；
+- `scripts/bilibili_access.py`：公开评论、评论备用接口、浏览器优先/二维码备用登录与 1080p 高清格式预检；
 - `test/`：上游与 Kimi 集成测试；
-- `tests/test_bilibili_access.py`：登录与访问层测试。
+- `tests/test_bilibili_access.py`：登录与访问层测试（Cookie 策略、回退、脱敏、1080p 预检）。
 
 本包不包含课程视频、索引缓存、Cookie、API Key、账号配置或用户笔记。
 
@@ -74,13 +74,15 @@ node kimi/video-index.mjs query '{"videoKey":"bilibili:BVxxxxxxxxx:p1","question
 
 ## 隐私与登录
 
-- 公开视频和评论优先匿名访问。
-- 二维码登录仅用于受限内容，且必须由用户主动发起；二维码生成与登录轮询已实现，实际扫码效果需在用户账号上验证。
-- 支持 `scripts/bilibili_access.py qr --wait` 扫码登录，也支持 `formats --browser edge` 使用浏览器 Cookie；浏览器数据库锁定或不支持 ABE 时改用二维码。
-- 登录后可用 `formats --cookie-file <路径>` 将私有 Cookie 接入实际视频格式检测，不经过其他服务。
-- Cookie、SESSDATA、bili_jct、API Key、登录状态不得写入本仓库、回答、日志或发布 ZIP。
+- **默认优先本机浏览器 Cookie**：经 yt-dlp `--cookies-from-browser` 读取已有登录态（Windows 先试 Edge，再 Chrome / Firefox；其他平台按各自默认顺序）。这不是网页自动登录。可用 `DSH_BILIBILI_BROWSER`（兼容 `KIMI_BILIBILI_BROWSER`、`BILIBILI_BROWSER`）覆盖或设为 `off` 关闭，也可在选项中传 `cookiesFromBrowser: false` 或命令行加 `--no-browser`。
+- **显式文件优先**：传入 `cookiesFile` 或 `--cookie-file <路径>` 时只使用该文件，不检查浏览器；文件缺失时直接报错并提示二维码登录。
+- **二维码登录备用**：浏览器不可用或无有效登录时提示并支持 `python scripts/bilibili_access.py login --wait`（别名 `browser-or-qr --wait`，兼容原 `qr --wait`）扫码；登录成功写入 `~/.kimi-code/credentials/bilibili-cookies.txt`（受 `KIMI_CODE_HOME` 控制）并自动重试格式检测/下载。二维码登录必须由用户主动发起，实际扫码效果需在用户账号上验证。
+- **失败回退与有界重试**：浏览器列表全部失败且已存在二维码 Cookie 文件时回退该文件；都没有时报 `BILIBILI_LOGIN_REQUIRED` 并附 `hint` 指导二维码登录。尝试次数限定为浏览器列表 + 可选二维码文件，不做无限重试。
+- **1080p 选择与如实报告**：yt-dlp 格式选择 `bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b`，优先原生 1080p 或更高档中最低档；源只有低清时取最高可用档并记录 `quality.below1080p` / `maxAvailableHeight` / `availableHeights`，不把低清冒充高清。
+- **敏感信息脱敏**：Cookie 值、`SESSDATA`、`bili_jct`、`DedeUserID*`、`buvid*` 等键值与 `--cookies*` 参数在错误详情、日志、回答与 API 返回中统一脱敏。
+- Cookie、SESSDATA、bili_jct、API Key、登录状态不得写入本仓库、回答、日志、索引或发布 ZIP。
 - 登录凭据只能放在用户私有凭据目录，默认 `~/.kimi-code/credentials/`。
-- 浏览器 Cookie 由 yt-dlp 直接读取时，不得复制到发布目录。
+- 浏览器 Cookie 由 yt-dlp 直接读取，不复制到发布目录；`resolveStreams` descriptor 不携带 Cookie/Authorization 头。
 
 ## 与 sense-now 的关系
 
@@ -103,13 +105,17 @@ Kimi 集成的新增内容包括：
 
 - B 站短链、付费视频、DRM、直播和受限内容可能需要完整链接或有效登录状态。
 - 评论接口存在分页和反爬差异，取得数量必须如实报告，不能把空结果当作没有评论。
+- 真实本机浏览器 Cookie 读取（含 Edge/Chrome 数据库锁定与 ABE 兼容）、真实 yt-dlp `--cookies-from-browser` 实机行为、真实二维码生成/扫码与真实 B 站 1080p/低清下载未在本机自测，当前由单元测试与注入 runner 覆盖；浏览器 Cookie 不可用时按提示走二维码登录。
+- 源视频最高不足 1080p 时只能如实报告低清规格，不放大或冒充高清；付费、DRM、直播等受限内容仍可能无法访问。
 - ASR 可能存在同音错字，视觉模型只能分析抽取到的画面，不能声称连续看完了整段视频。
 - KimiWork 等其他客户端不一定识别 `agents/*.md`，需要单独适配宿主插件接口。
 
 ## 测试
 
 ```bash
-npm test
+npm test                                  # 333 项：318 通过、15 跳过、0 失败
+python tests/test_bilibili_access.py      # 7 项通过，不读取真实浏览器或凭据
+python -m py_compile scripts/bilibili_access.py
 node --check kimi/video-index.mjs
 node scripts/install-kimi.mjs --check
 node kimi/video-index.mjs doctor
